@@ -229,6 +229,11 @@ class G1Tracking:
         quat = data.qpos[3:7]
         grav = quat_rotate_inv(quat, jp.array([0.0, 0.0, -1.0]))
         lin = quat_rotate_inv(quat, data.qvel[:3])
+        # KNOWN ISSUE (kept so the committed tracking checkpoint stays valid):
+        # MuJoCo's free-joint angular velocity qvel[3:6] is already in the body
+        # frame, so this extra rotation is not the body angular velocity. It is
+        # still a deterministic function of the state, so the policy can use it,
+        # but a retrain should use data.qvel[3:6] directly.
         ang = quat_rotate_inv(quat, data.qvel[3:6])
         d_root = quat_rotate_inv(quat, self._ref_q[t_next, :3] - data.qpos[:3])
         phase = t.astype(jp.float32) / (self._T - 1)

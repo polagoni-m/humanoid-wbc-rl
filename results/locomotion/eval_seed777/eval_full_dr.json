@@ -1,0 +1,24 @@
+{
+  "nominal": {
+    "episodes": 256,
+    "episode_s": 10.0,
+    "fall_rate": 0.0,
+    "episodes_with_error_samples": 256,
+    "lin_vel_err_mean_mps": 0.17185317631810904,
+    "lin_vel_err_median_mps": 0.16307979077100754,
+    "yaw_rate_err_mean_radps": 0.47644289827439934,
+    "yaw_rate_err_median_radps": 0.4684705585241318
+  },
+  "perturbed": {
+    "episodes": 256,
+    "episode_s": 10.0,
+    "fall_rate": 0.16015625,
+    "episodes_with_error_samples": 256,
+    "lin_vel_err_mean_mps": 0.24029967331443913,
+    "lin_vel_err_median_mps": 0.22913754731416702,
+    "yaw_rate_err_mean_radps": 0.5069609495694749,
+    "yaw_rate_err_median_radps": 0.49776919186115265
+  },
+  "policy": "full_dr",
+  "seed": 777
+}

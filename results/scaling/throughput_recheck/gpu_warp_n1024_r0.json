@@ -1,0 +1,16 @@
+{
+  "backend": "mjx-warp-gpu",
+  "device": "NVIDIA GeForce RTX 4050 Laptop GPU",
+  "num_envs": 1024,
+  "repeat": 0,
+  "steps_per_env": 300,
+  "wall_s": 4.8415141105651855,
+  "compile_s": 19.85643482208252,
+  "env_steps_per_s": 63451.22475830981,
+  "physics_steps_per_s": 634512.2475830981,
+  "n_substeps": 10,
+  "xla_peak_bytes_in_use": 236853248,
+  "nvsmi_baseline_mib": 1566.0,
+  "nvsmi_peak_mib": 2199.0,
+  "nvsmi_delta_mib": 633.0
+}

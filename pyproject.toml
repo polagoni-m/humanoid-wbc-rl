@@ -5,7 +5,7 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "hwbc"
 version = "0.1.0"
-description = "Humanoid whole-body control with RL in MuJoCo MJX, plus kinematic motion retargeting"
+description = "RL locomotion for a simulated humanoid in MuJoCo MJX, kinematic motion retargeting and a motion-tracking baseline"
 requires-python = ">=3.10"
 dependencies = ["numpy", "mujoco>=3.2", "jax"]
 

@@ -1,6 +1,6 @@
 # humanoid-wbc-rl
 
-Whole-body humanoid control learned with reinforcement learning in **MuJoCo MJX**, plus **kinematic motion retargeting** from human motion capture, on a Unitree G1 model (29 actuated DoF + floating base). Everything here runs in simulation on one laptop GPU (RTX 4050 Laptop, 6 GB) under WSL2.
+Reinforcement-learning **velocity-command locomotion** for a simulated Unitree G1 humanoid (29 actuated DoF + floating base) in **MuJoCo MJX**, plus **kinematic motion retargeting** from human motion capture and a first, partial attempt at a whole-body **motion-tracking** policy (it does not yet complete its clip; see section 5). Everything here runs in simulation on one laptop GPU (RTX 4050 Laptop, 6 GB) under WSL2. Nothing was run on hardware.
 
 | Part | What it does | Main result file |
 |---|---|---|
@@ -16,7 +16,7 @@ All numbers below are copied from files under `results/`, and each table names i
 
 ### 1. Parallel-env scaling (`results/scaling/summary.json`, `results/scaling/scaling.png`)
 
-**Raw stepping throughput.** These runs use the G1 joystick env with random actions; one env step is 20 ms of control (10 physics substeps). Each configuration ran 3 times in a fresh process and timed 300 steps after warm-up.
+**Raw stepping throughput.** These runs use the G1 joystick env with random actions and no policy; one env step is 20 ms of control (10 physics substeps). Each Warp configuration ran 3 times in a fresh process and timed 300 steps after warm-up (the JAX-backend runs: 2 repeats of 100 steps; CPU: 3,000 steps per process).
 
 | Backend | Parallel | env steps/s, mean (min–max) | XLA peak GPU memory |
 |---|---|---|---|
@@ -29,9 +29,10 @@ All numbers below are copied from files under `results/`, and each table names i
 | MJX, JAX backend (2 repeats) | 512 / 2,048 | 4,551 / 5,820 | 224 / 290 MiB |
 | MuJoCo CPU, `mj_step` (processes) | 1 / 4 / 8 / 12 | 1,615 / 6,929 / 14,284 / 15,122 | – |
 
-- **Best throughput.** On this laptop the Warp backend peaks at around 4,096 envs, about 36k env steps/s on average. It is roughly 6× faster than the pure-JAX MJX backend.
-- **GPU vs CPU.** It is about 2.4× the mean throughput of 12 CPU processes. Some CPU repeats reached 22.6k, so CPU throughput varies a lot run to run.
-- **What the CPU baseline leaves out.** It covers physics only. It has no policy inference and no learning. The GPU path keeps physics, policy and PPO updates on the same device.
+- **Best throughput.** On this laptop the Warp backend peaks at around 4,096 envs, about 36k env steps/s on average. At the one env count measured for both backends (2,048), Warp is about 5.3× the pure-JAX MJX backend (31.1k vs 5.8k); best against best (Warp at 4,096 vs JAX at 2,048) it is about 6×. The JAX backend was only measured at 512 and 2,048 envs.
+- **GPU vs CPU.** Warp at 4,096 envs is about 2.4× the mean throughput of 12 CPU processes. Some CPU repeats reached 22.6k, and the best GPU repeat reached 49.5k, so both vary a lot run to run.
+- **What this comparison is, and is not.** Neither number includes policy inference or learning. The GPU number is the full Playground `env.step` (physics plus observation, reward and termination); the CPU number is `mj_step` with random controls only, which favours the CPU side. It is a raw-simulation comparison, not a training-throughput comparison; the PPO table below gives training env steps/s.
+- **Independent re-check** (`results/scaling/throughput_recheck/`, 2 repeats each, GPU still shared): 63.5k env steps/s at 1,024 envs and 71.2k at 4,096, roughly 2× the table means. The table is therefore a conservative, load-affected measurement; 4,096 envs again beat 1,024.
 - **512 envs crashed.** The Warp backend segfaulted at exactly 512 envs in all 3 repeats; this is logged in `results/scaling/throughput_failures.jsonl` and excluded from the table. That file also records three CPU runs that failed once and were re-run.
 - **GPU memory columns.** "XLA peak" is the JAX allocator peak. `nvidia-smi` deltas are also recorded, but they include other processes on the shared GPU.
 
@@ -47,40 +48,54 @@ All numbers below are copied from files under `results/`, and each table names i
 
 - **Seed-0 runs were slowed down.** At 128 to 4,096 envs the seed-0 runs got 2.5–3× fewer env steps/s than the seed-1 runs, and the cause is not known. My best guess is another workload on the shared GPU during that window, but this was not measured. Their time-to-threshold is therefore not comparable.
 - **Short budget.** 360 s only covers the very start of training; the main runs below took about 34 minutes each.
-- **Reading.** With 128 envs, the threshold is never reached in the budget. From 1,024 envs up, an unloaded run reaches it in 318–341 s.
+- **Reading.** With 128 envs, the threshold is never reached in the budget. From 1,024 envs up, the faster (seed-1) run reaches it in 318–341 s, and at 8,192 envs both seeds do (328 / 337 s).
+- **Post-hoc threshold.** Because -2.5 was picked after seeing the curves, these times are descriptive, not a pre-registered test. One run (8,192 envs, seed 1, best -2.4998) clears it by a hair. With 2 seeds and the seed-0 slowdown, the data do not rank 1,024 to 8,192 envs against each other.
 
 ### 2. Locomotion: domain-randomization ablation
 
 **Training** (`results/locomotion/curves/`, `results/locomotion/training_curves.png`). Each policy trained for 100.1M env steps with 4,096 envs: 2,039 s for `full_dr` and 2,005 s for `no_dr`.
 
-**Evaluation** (`results/locomotion/eval_full_dr.json`, `eval_no_dr.json`, per-episode CSVs, `eval_ablation.png`). 256 seeded 10 s episodes per cell, with the same commands for both policies.
+**Evaluation** (`results/locomotion/eval_full_dr.json`, `eval_no_dr.json`, per-episode CSVs, `eval_ablation.png`). 256 seeded 10 s episodes per cell (evaluation seed 12345), with the same commands for both policies. Each policy is **one training run (seed 0)**; seed-to-seed training variance was not measured.
 
 | Policy | Test condition | Fall rate | Lin. vel error (m/s) | Yaw-rate error (rad/s) |
 |---|---|---|---|---|
-| full_dr (DR + pushes) | nominal | 0.000 | 0.170 | 0.463 |
-| full_dr | perturbed (DR + pushes) | **0.121** | 0.241 | 0.502 |
-| no_dr | nominal | 0.000 | 0.103 | 0.111 |
-| no_dr | perturbed | **0.535** | 0.268 | 0.227 |
+| full_dr (DR + pushes) | nominal | 0.000 | 0.170 | **0.463** |
+| full_dr | perturbed (DR + pushes) | **0.121** | 0.242 | 0.504 |
+| no_dr | nominal | 0.000 | 0.103 | **0.111** |
+| no_dr | perturbed | **0.535** | 0.287 | 0.243 |
+
+Velocity errors are averaged over episodes that have at least one upright step after the 1 s settle window (255 of 256 for full_dr perturbed, 239 of 256 for no_dr perturbed). An earlier version counted the early fallers as zero error, which flattered `no_dr` (perturbed lin. error 0.268 → 0.287, yaw 0.227 → 0.243).
+
+**Second evaluation seed** (`results/locomotion/eval_seed777/`, seed 777, 256 new episodes per cell):
+
+| Policy | nominal: fall rate / lin / yaw | perturbed: fall rate / lin / yaw |
+|---|---|---|
+| full_dr | 0.000 / 0.172 / 0.476 | 0.160 / 0.240 / 0.507 |
+| no_dr | 0.035 / 0.112 / 0.119 | 0.508 / 0.307 / 0.247 |
 
 **Reading:**
-- **Robustness.** Under perturbations, training with DR + pushes cuts the fall rate from 53.5 % to 12.1 %.
-- **Cost on nominal tracking.** The robustness costs nominal tracking. In particular, the DR policy tracks yaw rate poorly, with 0.46 rad/s mean error against 0.11 for `no_dr`. At 100M steps, the DR policy has not yet learned turning well.
+- **It is a trade-off, not a free win.** Training with DR + pushes cuts the perturbed fall rate from about 50–54 % to about 12–16 % (both evaluation seeds), but it makes nominal tracking worse: yaw-rate error is about **4× higher** (0.46–0.48 vs 0.11–0.12 rad/s) and linear-velocity error about 1.6× higher (0.17 vs 0.10–0.11 m/s). At 100M steps the DR policy has not learned turning well.
+- **`no_dr` is not fall-free under nominal conditions.** It had 0 falls on the seed-12345 episodes but 9 of 256 (3.5 %) on the seed-777 episodes, most of them in the first second from the randomized initial pose. `full_dr` had 0 nominal falls on both seeds.
+- **Run-to-run noise.** The perturbed condition is not bit-reproducible on the Warp backend: re-running the same seed-777 evaluation gave 14.5 % / 16.0 % (full_dr) and 49.6 % / 50.8 % (no_dr). Read the fall rates as ±2 percentage points or so.
 - **Under-training.** Both policies are under-trained compared with Playground's default 200M-step budget for this task.
 
 ### 3. Sim-to-sim: MJX policy in CPU MuJoCo (`results/sim2sim/cpu_mujoco_*.json`)
 
+Both rows of each pair use the same 64 commands (the first 64 of the seed-12345 list above); the MJX numbers are those 64 rows of the per-episode CSV.
+
 | Policy | Simulator | Episodes | Fall rate | Lin. vel error (m/s) | Yaw-rate error (rad/s) |
 |---|---|---|---|---|---|
-| full_dr | MJX (Warp) | 256 | 0.000 | 0.170 | 0.463 |
-| full_dr | MuJoCo CPU (`mj_step`) | 64 | 0.000 | 0.172 | 0.503 |
-| no_dr | MJX (Warp) | 256 | 0.000 | 0.103 | 0.111 |
-| no_dr | MuJoCo CPU (`mj_step`) | 64 | **0.031** (2 of 64) | 0.098 | 0.117 |
+| full_dr | MJX (Warp) | 64 | 0.000 | 0.175 | 0.415 |
+| full_dr | MuJoCo CPU (`mj_step`) | 64 | 0.000 | 0.174 | 0.418 |
+| no_dr | MJX (Warp) | 64 | 0.000 | 0.108 | 0.108 |
+| no_dr | MuJoCo CPU (`mj_step`) | 64 | **0.047** (3 of 64) | 0.122 | 0.112 |
 
-- **Conditions.** All rows are nominal: no pushes, no DR, no observation noise. The CPU episodes use the first 64 of the same seeded command list.
-- **Gap.** The gap is small for both policies. The policy trained without randomization is the one that fell in CPU MuJoCo (2 of 64 episodes).
+- **Conditions.** All rows are nominal: no pushes, no DR, no observation noise. The CPU runner draws its random initial states (pose, base velocity, gait frequency) from the same distribution as the MJX env but with NumPy, so the initial states are not the same draws.
+- **Gap.** For `full_dr` the CPU result matches MJX closely. `no_dr` fell in 3 of 64 CPU episodes (two within the first second). Because `no_dr` also falls from some initial states in MJX (seed-777 row above), this is weak evidence of a simulator gap rather than proof of one.
+- **Fix history.** An earlier version of `scripts/sim2sim.py` gave the policy last-action and gait-phase inputs one step ahead of what the MJX env gives (Playground builds the observation before it updates them) and used a different command list than stated. Both are fixed and the table was re-run; the GIFs in `results/media/` were rendered before this fix.
 
 ### 4. Motion retargeting (`results/retarget/02_01_metrics.json`, `results/media/retarget_02_01_reference.gif`)
-Input: CMU subject 02 trial 01 (walk), 343 frames at 120 Hz, resampled to 143 frames at 50 Hz. IK runs on the CPU in about 1 s.
+Input: CMU subject 02 trial 01 (walk), 343 frames at 120 Hz, resampled to 143 frames at 50 Hz. IK runs on the CPU in about 2 s (1.8–2.5 s across runs; `ik_wall_s`). Re-running `scripts.retarget_clip` reproduces the committed trajectory exactly.
 
 | Metric | Value |
 |---|---|
@@ -105,7 +120,7 @@ Input: CMU subject 02 trial 01 (walk), 343 frames at 120 Hz, resampled to 143 fr
 | Mean joint-angle error (while tracking) | 0.095 rad |
 | Mean root-position error (while tracking) | 6.4 cm |
 
-This is a partial result. The policy follows roughly the first third of the walking clip, then trips the early-termination limits; no episode completes the clip. The training return flattens after about 25M steps (`results/tracking/curve.jsonl`). The causes are likely the short training budget, the retargeting artifacts above, and a single non-cyclic clip.
+**This is a negative / partial result.** The policy follows roughly the first third of the walking clip, then trips the early-termination limits; no episode completes the clip. The training return flattens after about 25M steps (`results/tracking/curve.jsonl`). The causes are likely the short training budget, the retargeting artifacts above, and a single non-cyclic clip. A review also found an observation bug: the root angular velocity in the tracking observation is rotated into the body frame twice (MuJoCo's free-joint `qvel[3:6]` is already body-frame). It is left in place, and marked in `hwbc/tracking_env.py`, so the committed checkpoint still matches its code; a retrain should fix it first.
 
 ### Training budget
 All on the one laptop GPU, about 3.4 h in total:
@@ -121,7 +136,7 @@ All on the one laptop GPU, about 3.4 h in total:
 - **Robot:** Unitree G1 (29 DoF), from MuJoCo Playground 0.2.0's "feet-only collision" MJX scene (Apache-2.0), derived from the MuJoCo Menagerie model (BSD-3-Clause, see `assets/g1/`).
 - **Locomotion task:** Playground's `G1JoystickFlatTerrain`, which provides the rewards, observations, termination and domain randomizer. My additions on top: the training/evaluation harness, the ablation, the seeded evaluation protocol, the CPU sim-to-sim runner and the scaling study.
 - **Physics:** MJX with the MuJoCo Warp backend (`impl="warp"`). It was faster than the pure-JAX backend on this GPU; see the scaling results. Settings: 2 ms physics step, 50 Hz control (10 substeps), Newton solver with 3 iterations.
-- **Mesh-free model:** `assets/g1/g1_nomesh.xml` is a mesh-free copy of the same model. Only the visual meshes are removed; masses, inertias, joints, actuators, sensors and collision geoms are unchanged, and `scripts/export_g1_nomesh.py` asserts this. The tracking env and the CPU tests/CI use it, so they need no external assets.
+- **Mesh-free model:** `assets/g1/g1_nomesh.xml` is a mesh-free copy of the same model. Only the visual meshes are removed; masses, inertias, joints, actuators, sensors and collision geoms are unchanged. `scripts/export_g1_nomesh.py` asserts masses, inertias, joint ranges and model sizes; collision geoms, actuator gains, damping, armature and friction loss were also checked equal once by hand. The tracking env and the CPU tests/CI use it, so they need no external assets.
 
 ### PPO
 - **Algorithm:** Brax PPO with an asymmetric actor-critic. The actor sees proprioception plus the command; the critic also sees privileged state.
@@ -152,7 +167,7 @@ All on the one laptop GPU, about 3.4 h in total:
     - mean ‖v_xy − cmd_xy‖ and mean |yaw rate − cmd| over upright steps after a 1 s settle.
 
 ### Sim-to-sim
-`scripts/sim2sim.py` rebuilds the policy's observation vector, PD targets, control rate, gait phase and initial-state distribution in plain Python. Physics is stepped with C MuJoCo (`mj_step`) instead of MJX, so the contact pipeline and solver implementation differ. It uses the same seeded commands as the MJX nominal evaluation, with no pushes, DR or noise.
+`scripts/sim2sim.py` rebuilds the policy's observation vector, PD targets, control rate, gait phase and initial-state distribution in plain Python. Physics is stepped with C MuJoCo (`mj_step`) instead of MJX, so the contact pipeline and solver implementation differ. It uses the first N commands of the MJX nominal evaluation's seeded list, with no pushes, DR or noise; the initial-state draws use NumPy and so differ from the MJX draws.
 
 ### Motion retargeting (`hwbc/asf_amc.py`, `hwbc/retarget.py`)
 1. **Source data.** A CMU MoCap clip (subject 02, trial 01: walk, 120 Hz, 2.9 s; free to use, see `data/cmu/SOURCE.txt`) goes through my own ASF/AMC parser and forward kinematics. Rotations follow ASF's `C·R·C⁻¹` convention; units are converted to metres and the Y-up frame to Z-up.
@@ -208,3 +223,9 @@ Checkpoints go to `runs/`, which git ignores.
   - The MJX Warp backend segfaulted at 512 envs on this setup.
   - Brax 0.14 needed a small shim for JAX 0.12 (`hwbc/compat.py`).
 - **CI coverage.** CI runs only the CPU unit tests; training is not run in CI.
+- **Single training seed per ablation arm.** `full_dr` and `no_dr` were each trained once (seed 0). The fall-rate gap is large compared with the evaluation's sampling error, but seed-to-seed training variance was not measured.
+
+## Licences and data
+- This repository's own code: MIT (`LICENSE`).
+- `assets/g1/g1_nomesh.xml`: a modified copy of MuJoCo Playground's G1 scene (Apache-2.0, `assets/g1/LICENSE_PLAYGROUND_APACHE2.txt`), which derives from the MuJoCo Menagerie Unitree G1 model (BSD-3-Clause, © Unitree Robotics, `assets/g1/LICENSE_UNITREE_G1_BSD3.txt`). The changes are listed in `assets/g1/NOTICE.txt` and in the file's header. The MIT licence does not cover these files.
+- `data/cmu/`: from the CMU Graphics Lab Motion Capture Database (mocap.cs.cmu.edu), created with funding from NSF EIA-0196217; see `data/cmu/SOURCE.txt`.
