@@ -1,0 +1,5 @@
+02.asf / 02_01.amc: CMU Graphics Lab Motion Capture Database, subject 02, trial 01
+(walk). http://mocap.cs.cmu.edu/  The database was created with funding from
+NSF EIA-0196217. Per the database FAQ, the motion capture data may be copied,
+modified, or redistributed without permission (do not resell the data directly).
+No account or registration is needed to download it.

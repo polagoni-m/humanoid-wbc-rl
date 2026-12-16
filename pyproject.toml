@@ -1,0 +1,20 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "hwbc"
+version = "0.1.0"
+description = "Humanoid whole-body control with RL in MuJoCo MJX, plus kinematic motion retargeting"
+requires-python = ">=3.10"
+dependencies = ["numpy", "mujoco>=3.2", "jax"]
+
+[project.optional-dependencies]
+train = ["mujoco-mjx", "playground==0.2.0", "brax", "matplotlib", "imageio"]
+test = ["pytest", "scipy"]
+
+[tool.setuptools]
+packages = ["hwbc"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
