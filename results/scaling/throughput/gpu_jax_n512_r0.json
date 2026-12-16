@@ -1,0 +1,16 @@
+{
+  "backend": "mjx-jax-gpu",
+  "device": "NVIDIA GeForce RTX 4050 Laptop GPU",
+  "num_envs": 512,
+  "repeat": 0,
+  "steps_per_env": 100,
+  "wall_s": 11.688302516937256,
+  "compile_s": 152.91977190971375,
+  "env_steps_per_s": 4380.447881615592,
+  "physics_steps_per_s": 43804.478816155926,
+  "n_substeps": 10,
+  "xla_peak_bytes_in_use": 234942464,
+  "nvsmi_baseline_mib": 1847.0,
+  "nvsmi_peak_mib": 2174.0,
+  "nvsmi_delta_mib": 327.0
+}

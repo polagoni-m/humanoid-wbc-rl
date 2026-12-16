@@ -1,0 +1,7 @@
+{"config": "gpu_warp_n512_r0", "exit_code": 139}
+{"config": "cpu_w4_r0", "exit_code": 1}
+{"config": "cpu_w8_r0", "exit_code": 1}
+{"config": "gpu_warp_n512_r1", "exit_code": 139}
+{"config": "gpu_warp_n512_r2", "exit_code": 139}
+{"config": "cpu_w8_r2", "exit_code": 1}
+{"note": "cpu_w4_r0, cpu_w8_r0 and cpu_w8_r2 failed once (exit 1 in the multiprocessing pool) and were re-run successfully after the GPU jobs; gpu_warp_n512 segfaulted in all 3 repeats"}

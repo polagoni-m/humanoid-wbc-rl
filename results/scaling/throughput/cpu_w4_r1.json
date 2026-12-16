@@ -1,0 +1,12 @@
+{
+  "backend": "mujoco-cpu",
+  "workers": 4,
+  "cpu_count": 12,
+  "repeat": 1,
+  "steps_per_worker": 3000,
+  "wall_s_including_spawn": 12.232347249984741,
+  "wall_s_stepping": 2.4639251232147217,
+  "env_steps_per_s": 4870.277869622682,
+  "physics_steps_per_s": 48702.77869622682,
+  "n_substeps": 10
+}
