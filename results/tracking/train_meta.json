@@ -1,0 +1,67 @@
+{
+  "seed": 0,
+  "ppo": {
+    "num_timesteps": 40000000,
+    "num_envs": 4096,
+    "episode_length": 1000,
+    "unroll_length": 20,
+    "batch_size": 256,
+    "num_minibatches": 32,
+    "num_updates_per_batch": 4,
+    "discounting": 0.97,
+    "learning_rate": 0.0003,
+    "entropy_cost": 0.005,
+    "normalize_observations": true,
+    "reward_scaling": 1.0,
+    "clipping_epsilon": 0.2,
+    "max_grad_norm": 1.0,
+    "action_repeat": 1,
+    "num_evals": 10,
+    "run_evals": false,
+    "log_training_metrics": true,
+    "training_metrics_steps": 1000000
+  },
+  "network": {
+    "policy_hidden_layer_sizes": [
+      512,
+      256,
+      128
+    ],
+    "value_hidden_layer_sizes": [
+      512,
+      256,
+      128
+    ],
+    "policy_obs_key": "state",
+    "value_obs_key": "privileged_state"
+  },
+  "env": "G1Tracking",
+  "clip": "02_01",
+  "impl": "warp",
+  "env_config": {
+    "action_scale": 0.25,
+    "ctrl_dt": 0.02,
+    "impl": "warp",
+    "init_noise": 0.02,
+    "max_body_err": 0.35,
+    "max_root_height_err": 0.25,
+    "naconmax": 8192,
+    "njmax": 90,
+    "rsi_max_start_frac": 0.8,
+    "scales": {
+      "body": 10.0,
+      "pose": 2.0,
+      "root_pos": 20.0,
+      "root_rot": 2.0,
+      "vel": 0.01
+    },
+    "sim_dt": 0.002,
+    "weights": {
+      "body": 0.2,
+      "pose": 0.5,
+      "root": 0.2,
+      "vel": 0.1
+    }
+  },
+  "train_wall_s": 859.1627564430237
+}

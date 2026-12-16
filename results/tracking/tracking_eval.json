@@ -1,0 +1,11 @@
+{
+  "episodes": 128,
+  "clip_frames": 143,
+  "seed": 2024,
+  "start_frame": 0,
+  "completed_clip_rate": 0.0,
+  "mean_fraction_of_clip_tracked": 0.33016065140845074,
+  "body_pos_err_mean_m": 0.11700336635112762,
+  "joint_angle_err_mean_rad": 0.09480870515108109,
+  "root_pos_err_mean_m": 0.06420199573040009
+}
