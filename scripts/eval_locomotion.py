@@ -29,10 +29,18 @@ ENV = "G1JoystickFlatTerrain"
 
 
 def sample_commands(n, seed, cfg):
+    """Seeded command list. Note: each column is drawn as one block of n values,
+    so sample_commands(64) is NOT the first 64 rows of sample_commands(256).
+    Use command_list() to get a prefix of a longer list."""
     rng = np.random.default_rng(seed)
     c = np.stack([rng.uniform(*cfg.lin_vel_x, n), rng.uniform(*cfg.lin_vel_y, n),
                   rng.uniform(*cfg.ang_vel_yaw, n)], 1)
     return c.astype(np.float32)
+
+
+def command_list(n, seed, cfg, pool=256):
+    """The first n commands of the seeded `pool`-sized list used by the main evaluation."""
+    return sample_commands(max(n, pool), seed, cfg)[:n]
 
 
 def make_env(condition: str, impl: str, episode_steps: int):
@@ -55,7 +63,7 @@ def evaluate(run_dir: Path, condition: str, episodes: int, seed: int, episode_st
         rand_fn = None
     wenv = wrapper.wrap_for_brax_training(env, episode_length=episode_steps, randomization_fn=rand_fn)
     policy = load_policy(run_dir / "params.pkl", env.observation_size, env.action_size, meta["network"])
-    cmds = jnp.asarray(sample_commands(episodes, seed, cfg))
+    cmds = jnp.asarray(command_list(episodes, seed, cfg))
 
     reset = jax.jit(wenv.reset)
     step = jax.jit(wenv.step)
@@ -89,13 +97,16 @@ def evaluate(run_dir: Path, condition: str, episodes: int, seed: int, episode_st
             yaw_err_sum += ye * m
             count += m
     fell = np.asarray(fall_step < episode_steps)
-    cnt = np.maximum(np.asarray(count), 1)
+    cnt = np.asarray(count)
     per_ep = []
     for i in range(episodes):
+        # Episodes that fell before the settle window ends have no error samples:
+        # record NaN (not 0), so they are left out of the error means.
+        lin = float(np.asarray(lin_err_sum)[i] / cnt[i]) if cnt[i] > 0 else float("nan")
+        yaw = float(np.asarray(yaw_err_sum)[i] / cnt[i]) if cnt[i] > 0 else float("nan")
         per_ep.append({"episode": i, "cmd_vx": float(cmds[i, 0]), "cmd_vy": float(cmds[i, 1]),
                        "cmd_yaw": float(cmds[i, 2]), "fell": bool(fell[i]), "fall_step": int(fall_step[i]),
-                       "lin_vel_err_mps": float(np.asarray(lin_err_sum)[i] / cnt[i]),
-                       "yaw_rate_err_radps": float(np.asarray(yaw_err_sum)[i] / cnt[i])})
+                       "lin_vel_err_mps": lin, "yaw_rate_err_radps": yaw})
     return per_ep, env.dt
 
 
@@ -111,12 +122,16 @@ def _obs_with_cmd(env, state, cmds):
 
 
 def summarize(per_ep, episode_steps, dt):
-    fell = np.array([e["fell"] for e in per_ep])
-    lin = np.array([e["lin_vel_err_mps"] for e in per_ep])
-    yaw = np.array([e["yaw_rate_err_radps"] for e in per_ep])
+    """Fall rate over all episodes; velocity errors over episodes that have at
+    least one upright step after the settle window (NaN entries are skipped)."""
+    fell = np.array([e["fell"] for e in per_ep], dtype=bool)
+    lin = np.array([e["lin_vel_err_mps"] for e in per_ep], dtype=float)
+    yaw = np.array([e["yaw_rate_err_radps"] for e in per_ep], dtype=float)
+    ok = np.isfinite(lin) & np.isfinite(yaw)
     return {"episodes": len(per_ep), "episode_s": episode_steps * dt, "fall_rate": float(fell.mean()),
-            "lin_vel_err_mean_mps": float(lin.mean()), "lin_vel_err_median_mps": float(np.median(lin)),
-            "yaw_rate_err_mean_radps": float(yaw.mean()), "yaw_rate_err_median_radps": float(np.median(yaw))}
+            "episodes_with_error_samples": int(ok.sum()),
+            "lin_vel_err_mean_mps": float(lin[ok].mean()), "lin_vel_err_median_mps": float(np.median(lin[ok])),
+            "yaw_rate_err_mean_radps": float(yaw[ok].mean()), "yaw_rate_err_median_radps": float(np.median(yaw[ok]))}
 
 
 def main():

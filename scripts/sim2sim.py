@@ -22,7 +22,7 @@ import numpy as np
 from mujoco_playground import registry
 
 from hwbc.ppo_runner import load_policy
-from scripts.eval_locomotion import ENV, sample_commands, summarize
+from scripts.eval_locomotion import ENV, command_list, summarize
 
 
 def sensor(m, d, name):
@@ -97,10 +97,14 @@ class CpuG1:
         self.d.ctrl[:] = self.default + action * self.action_scale
         for _ in range(self.n_sub):
             mujoco.mj_step(self.m, self.d)
+        # Playground's G1 step() builds the observation BEFORE it updates
+        # info["last_act"] and info["phase"], so the obs after step t carries
+        # a_{t-1} and the pre-increment phase. Mirror that order exactly.
+        obs = self.obs()
         self.last_act = np.asarray(action, dtype=np.float64)
         p = self.phase + self.phase_dt
         self.phase = np.fmod(p + np.pi, 2 * np.pi) - np.pi
-        return self.obs()
+        return obs
 
 
 def main():
@@ -120,7 +124,7 @@ def main():
     env = registry.load(ENV, config=cfg)
     policy = load_policy(run / "params.pkl", env.observation_size, env.action_size, meta["network"])
     pol = jax.jit(lambda o, k: policy(o, k)[0], backend="cpu")
-    cmds = sample_commands(args.episodes, args.seed, cfg)
+    cmds = command_list(args.episodes, args.seed, cfg)  # first N of the MJX eval's 256 commands
     sim = CpuG1(env, cfg, args.seed)
     priv_dim = env.observation_size["privileged_state"][0]
     settle = int(1.0 / sim.dt)
@@ -142,10 +146,11 @@ def main():
                 lin_sum += float(np.linalg.norm(v[:2] - cmds[i, :2]))
                 yaw_sum += float(abs(w[2] - cmds[i, 2]))
                 cnt += 1
-        c = max(cnt, 1)
+        nan = float("nan")
         rows.append({"episode": i, "cmd_vx": float(cmds[i, 0]), "cmd_vy": float(cmds[i, 1]),
                      "cmd_yaw": float(cmds[i, 2]), "fell": fall_step < args.steps, "fall_step": fall_step,
-                     "lin_vel_err_mps": lin_sum / c, "yaw_rate_err_radps": yaw_sum / c})
+                     "lin_vel_err_mps": lin_sum / cnt if cnt else nan,
+                     "yaw_rate_err_radps": yaw_sum / cnt if cnt else nan})
     out = Path(args.out)
     out.mkdir(parents=True, exist_ok=True)
     with open(out / f"cpu_mujoco_{run.name}.csv", "w", newline="") as f:

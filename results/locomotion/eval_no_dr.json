@@ -3,6 +3,7 @@
     "episodes": 256,
     "episode_s": 10.0,
     "fall_rate": 0.0,
+    "episodes_with_error_samples": 256,
     "lin_vel_err_mean_mps": 0.10304708580952138,
     "lin_vel_err_median_mps": 0.0981546901166439,
     "yaw_rate_err_mean_radps": 0.11147217238612939,
@@ -12,10 +13,11 @@
     "episodes": 256,
     "episode_s": 10.0,
     "fall_rate": 0.53515625,
-    "lin_vel_err_mean_mps": 0.2683638867456466,
-    "lin_vel_err_median_mps": 0.2346692606806755,
-    "yaw_rate_err_mean_radps": 0.22699902665044647,
-    "yaw_rate_err_median_radps": 0.20076879113912582
+    "episodes_with_error_samples": 239,
+    "lin_vel_err_mean_mps": 0.2874525314095629,
+    "lin_vel_err_median_mps": 0.2402595728635788,
+    "yaw_rate_err_mean_radps": 0.24314540093102216,
+    "yaw_rate_err_median_radps": 0.2104903906583786
   },
   "policy": "no_dr",
   "seed": 12345
