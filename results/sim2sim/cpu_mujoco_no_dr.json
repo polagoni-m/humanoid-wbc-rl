@@ -1,0 +1,12 @@
+{
+  "episodes": 64,
+  "episode_s": 10.0,
+  "fall_rate": 0.03125,
+  "lin_vel_err_mean_mps": 0.09796125230925018,
+  "lin_vel_err_median_mps": 0.09667389420107808,
+  "yaw_rate_err_mean_radps": 0.11697986359834849,
+  "yaw_rate_err_median_radps": 0.11042823989530928,
+  "simulator": "mujoco-cpu (mj_step)",
+  "policy": "no_dr",
+  "seed": 12345
+}
