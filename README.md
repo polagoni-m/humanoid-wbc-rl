@@ -1,6 +1,8 @@
 # humanoid-wbc-rl
 
-Reinforcement-learning **velocity-command locomotion** for a simulated Unitree G1 humanoid (29 actuated DoF + floating base) in **MuJoCo MJX**, plus **kinematic motion retargeting** from human motion capture and a first, partial attempt at a whole-body **motion-tracking** policy (it does not yet complete its clip; see section 5). Everything here runs in simulation on one laptop GPU (RTX 4050 Laptop, 6 GB) under WSL2. Nothing was run on hardware.
+Reinforcement-learning **velocity-command locomotion** for a simulated Unitree G1 humanoid (29 actuated DoF + floating base) in **MuJoCo MJX**, plus **kinematic motion retargeting** from human motion capture and a first, partial attempt at a full-body **motion-tracking** (imitation) policy (it does not yet complete its clip; see section 5). Everything here runs in simulation on one laptop GPU (RTX 4050 Laptop, 6 GB) under WSL2. Nothing was run on hardware.
+
+**About the name.** "wbc" in the repository name refers to the project's goal of learned whole-body humanoid control. The repository does **not** implement whole-body control in the classical sense: there is no task-space / inverse-dynamics QP controller, no contact-force optimisation and no centroidal or operational-space control. Every controller here is an RL policy that outputs joint position targets for PD servos.
 
 | Part | What it does | Main result file |
 |---|---|---|
