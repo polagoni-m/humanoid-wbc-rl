@@ -227,6 +227,10 @@ Checkpoints go to `runs/`, which git ignores.
 - **CI coverage.** CI runs only the CPU unit tests; training is not run in CI.
 - **Single training seed per ablation arm.** `full_dr` and `no_dr` were each trained once (seed 0). The fall-rate gap is large compared with the evaluation's sampling error, but seed-to-seed training variance was not measured.
 
+## Docs
+
+- [Design notes](docs/DESIGN_NOTES.md): pipeline, key equations, design choices and where each result comes from.
+
 ## Licences and data
 - This repository's own code: MIT (`LICENSE`).
 - `assets/g1/g1_nomesh.xml`: a modified copy of MuJoCo Playground's G1 scene (Apache-2.0, `assets/g1/LICENSE_PLAYGROUND_APACHE2.txt`), which derives from the MuJoCo Menagerie Unitree G1 model (BSD-3-Clause, © Unitree Robotics, `assets/g1/LICENSE_UNITREE_G1_BSD3.txt`). The changes are listed in `assets/g1/NOTICE.txt` and in the file's header. The MIT licence does not cover these files.
