@@ -80,7 +80,8 @@ Velocity errors are averaged over episodes that have at least one upright step a
 | no_dr | 0.035 / 0.112 / 0.119 | 0.508 / 0.307 / 0.247 |
 
 **Reading:**
-- **It is a trade-off, not a free win.** Training with DR + pushes cuts the perturbed fall rate from about 50–54 % to about 12–16 % (both evaluation seeds), but it makes nominal tracking worse: yaw-rate error is about **4× higher** (0.46–0.48 vs 0.11–0.12 rad/s) and linear-velocity error about 1.6× higher (0.17 vs 0.10–0.11 m/s). At 100M steps the DR policy has not learned turning well.
+- **Domain randomization cuts the fall rate under pushes from 0.535 to 0.121** (seed 12345; 0.508 to 0.160 on seed 777). A fall here means the torso tips past horizontal or the feet touch each other or the opposite shin; the same rule applies to both policies.
+- **The cost is nominal tracking.** For the DR policy, yaw-rate error is about **4× higher** (0.46–0.48 vs 0.11–0.12 rad/s) and linear-velocity error about 1.6× higher (0.17 vs 0.10–0.11 m/s). For scale, a robot that never turns would score 0.471 rad/s on the same seed-12345 commands, so at 100M steps the DR policy has not yet learned to turn well.
 - **`no_dr` is not fall-free under nominal conditions.** It had 0 falls on the seed-12345 episodes but 9 of 256 (3.5 %) on the seed-777 episodes, most of them in the first second from the randomized initial pose. `full_dr` had 0 nominal falls on both seeds.
 - **Run-to-run noise.** The perturbed condition is not bit-reproducible on the Warp backend: re-running the same seed-777 evaluation gave 14.5 % / 16.0 % (full_dr) and 49.6 % / 50.8 % (no_dr). Read the fall rates as ±2 percentage points or so.
 - **Under-training.** Both policies are under-trained compared with Playground's default 200M-step budget for this task.
@@ -169,7 +170,7 @@ All on the one laptop GPU, about 3.4 h in total:
   - observation noise off;
   - the same commands for both policies, under two conditions: *nominal* (no DR, no pushes) and *perturbed* (DR + pushes).
   - Metrics:
-    - fall rate (terminated before 10 s);
+    - fall rate (terminated before 10 s: torso past horizontal, or foot-foot / foot-shin contact);
     - mean ‖v_xy − cmd_xy‖ and mean |yaw rate − cmd| over upright steps after a 1 s settle.
 
 ### Sim-to-sim
